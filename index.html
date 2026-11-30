@@ -59,11 +59,14 @@
           </fieldset>
         <p class="control-label">Which meal?</p>
         <div class="meal-switch" role="group" aria-label="Meal selection">
+          <button type="button" class="meal-btn active" data-meal-tab="auto" aria-pressed="true">Auto</button>
           <button type="button" class="meal-btn" data-meal-tab="lunchDinner" aria-pressed="false">Lunch + dinner</button>
           <button type="button" class="meal-btn" data-meal-tab="breakfast" aria-pressed="false">Breakfast</button>
-          <button type="button" class="meal-btn active" data-meal-tab="lunch" aria-pressed="true">Lunch</button>
+          <button type="button" class="meal-btn" data-meal-tab="brunch" aria-pressed="false">Brunch</button>
+          <button type="button" class="meal-btn" data-meal-tab="lunch" aria-pressed="false">Lunch</button>
           <button type="button" class="meal-btn" data-meal-tab="dinner" aria-pressed="false">Dinner</button>
         </div>
+        <p id="auto-meal-note" class="meal-note" aria-live="polite"></p>
         <div class="filter-row">
           <span class="filter-title">Food preferences</span>
           <label class="filter-pill"><input type="checkbox" value="highProtein" data-filter /> High protein</label>
@@ -163,7 +166,7 @@
               <h3>How this app solves it</h3>
               <ul>
                 <li>Shows MSC and The Zone side-by-side for faster comparison.</li>
-                <li>Supports meal-focused views so users can jump to breakfast, lunch, or dinner instantly.</li>
+                <li>Supports meal-focused views so users can jump to breakfast, brunch, lunch, or dinner instantly.</li>
                 <li>Offers filters like high protein, healthy, vegetarian, non-veg, beef, no beef, pork, and no pork.</li>
                 <li>Highlights food attributes and nutrition details where available.</li>
               </ul>
@@ -180,7 +183,7 @@
             <article class="about-card">
               <h3>Health and routine support</h3>
               <ul>
-                <li>High protein shows lunch and dinner across both venues in one view.</li>
+                <li>High protein follows the selected meal and venue, with preferences saved on this device.</li>
                 <li>Meal and venue buttons make it easy to narrow the menu.</li>
                 <li>Saved data in local storage keeps favourites available across sessions.</li>
                 <li>The app is mobile installable, making it practical for on-campus use.</li>

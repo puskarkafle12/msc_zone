@@ -2,9 +2,14 @@ import { formatISODate, fromInputDate, dateRangeForType, eachDate } from "./util
 import { fetchMenu, normalizeMeals } from "./services/menuApi.js";
 import { renderMealsWithOptions, renderVenuePanel, renderDayCard, renderCombinedComparison, renderFilteredList, escapeHtml } from "./components/menuRenderer.js";
 
+import { automaticMeal, automaticMealNote, campusTime } from "./services/mealSchedule.js";
+import { loadFoodPreferences, saveFoodPreferences } from "./services/preferences.js";
+
 /** @type {'combined' | 'msc' | 'zone'} */
 let venueMode = "combined";
-let selectedMeal = "lunch";
+let selectedMeal = automaticMeal().meal;
+let autoMealEnabled = true;
+let lastCampusDate = campusTime().isoDate;
 let favoritesOnly = false;
 let menuLoadId = 0;
 let lastRenderText = "";
@@ -96,15 +101,39 @@ function setVenueButtons() {
 
 function setMealButtons() {
   document.querySelectorAll("[data-meal-tab]").forEach((button) => {
-    const active = button.dataset.mealTab === selectedMeal;
+    const active = button.dataset.mealTab === "auto" ? autoMealEnabled : button.dataset.mealTab === selectedMeal;
     button.classList.toggle("active", active);
     button.setAttribute("aria-pressed", active ? "true" : "false");
   });
 }
 
+function syncAutomaticMeal() {
+  const selection = automaticMeal(venueMode);
+  let changed = false;
+  if (selection.isoDate !== lastCampusDate) {
+    if (els.rangeTypeSelect.value === "today" && els.anchorDateInput.value === lastCampusDate) {
+      els.anchorDateInput.value = selection.isoDate;
+      changed = true;
+    }
+    lastCampusDate = selection.isoDate;
+  }
+  if (autoMealEnabled) {
+    changed ||= selectedMeal !== selection.meal;
+    selectedMeal = selection.meal;
+  }
+  document.getElementById("auto-meal-note").textContent = autoMealEnabled
+    ? automaticMealNote(selection)
+    : "Meal chosen manually. Select Auto to follow campus dining hours.";
+  setMealButtons();
+  return changed;
+}
+
+function refreshAutomaticMeal() {
+  if (syncAutomaticMeal()) loadMenus();
+}
+
 function initDates() {
-  const today = new Date();
-  const todayIso = formatISODate(today);
+  const todayIso = campusTime().isoDate;
   els.anchorDateInput.value = todayIso;
   els.customStartInput.value = todayIso;
   els.customEndInput.value = todayIso;
@@ -170,7 +199,7 @@ function renderSavedFavorites() {
 async function renderTodayFavorites(loadId) {
   const favorites = loadFavorites();
   if (!favorites.size) return;
-  const today = formatISODate(new Date());
+  const today = campusTime().isoDate;
   const results = await Promise.allSettled(["msc", "zone"].map(async (venue) => {
     const payload = await fetchMenu(venue, today);
     const matches = [];
@@ -258,6 +287,7 @@ async function buildFullCopyText() {
 }
 
 async function loadMenus() {
+  syncAutomaticMeal();
   const loadId = ++menuLoadId;
   renderSavedFavorites();
   renderTodayFavorites(loadId).catch(() => {});
@@ -330,7 +360,7 @@ async function loadMenus() {
     }) : html;
 
     if (range.type === "today") {
-      setStatus(range.start.toDateString() === new Date().toDateString()
+      setStatus(formatISODate(range.start) === campusTime().isoDate
         ? "Showing today’s menu."
         : `Showing menu for ${range.start.toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"})}.`);
     } else {
@@ -354,12 +384,6 @@ async function loadMenus() {
 
 document.getElementById("favorites-only-btn").addEventListener("click", (event) => {
   favoritesOnly = !favoritesOnly;
-  if (favoritesOnly) {
-    selectedMeal = "lunchDinner";
-    venueMode = "combined";
-    setMealButtons();
-    setVenueButtons();
-  }
   event.currentTarget.setAttribute("aria-pressed", String(favoritesOnly));
   event.currentTarget.textContent = favoritesOnly ? "Show all items" : "Favourites only";
   loadMenus();
@@ -377,24 +401,21 @@ els.clearFiltersBtn.addEventListener("click", () => {
   document.querySelectorAll("[data-filter]").forEach((node) => {
     node.checked = false;
   });
+  saveFoodPreferences(activeFilters());
   loadMenus();
 });
 document.querySelectorAll("[data-filter]").forEach((node) => {
   node.addEventListener("change", () => {
-    if (node.checked) {
-      selectedMeal = "lunchDinner";
-      venueMode = "combined";
-      setMealButtons();
-      setVenueButtons();
-    }
+    saveFoodPreferences(activeFilters());
     loadMenus();
   });
 });
 document.querySelectorAll("[data-meal-tab]").forEach((button) => {
   button.addEventListener("click", () => {
     const meal = button.dataset.mealTab;
-    if (meal !== "breakfast" && meal !== "lunch" && meal !== "dinner" && meal !== "lunchDinner") return;
-    selectedMeal = meal;
+    if (!["auto", "breakfast", "brunch", "lunch", "dinner", "lunchDinner"].includes(meal)) return;
+    autoMealEnabled = meal === "auto";
+    if (!autoMealEnabled) selectedMeal = meal;
     setMealButtons();
     loadMenus();
   });
@@ -430,7 +451,17 @@ document.querySelectorAll("[data-venue]").forEach((button) => {
   });
 });
 
+const savedPreferences = loadFoodPreferences();
+document.querySelectorAll("[data-filter]").forEach(node => {
+  node.checked = savedPreferences.includes(node.value);
+});
 initDates();
+syncAutomaticMeal();
+setInterval(refreshAutomaticMeal, 30_000);
+window.addEventListener("focus", refreshAutomaticMeal);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) refreshAutomaticMeal();
+});
 setVenueButtons();
 setMealButtons();
 setCustomFieldsVisibility();

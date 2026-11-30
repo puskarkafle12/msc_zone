@@ -17,6 +17,7 @@ function itemName(item) {
 
 function canonicalMealKey(name) {
   const t = String(name || "").toLowerCase();
+  if (t.includes("brunch")) return "brunch";
   if (t.includes("lunch")) return "lunch";
   if (t.includes("dinner")) return "dinner";
   if (t.includes("breakfast")) return "breakfast";
@@ -25,7 +26,7 @@ function canonicalMealKey(name) {
 
 function sortMealsForDisplay(meals, mealFilters) {
   const ordered = [...meals];
-  const fallbackOrder = ["lunch", "dinner", "other", "breakfast"];
+  const fallbackOrder = ["breakfast", "brunch", "lunch", "dinner", "other"];
   const preferredOrder = mealFilters.length
     ? [...mealFilters.filter((k) => k !== "breakfast"), "other", ...(mealFilters.includes("breakfast") ? ["breakfast"] : [])]
     : fallbackOrder;
